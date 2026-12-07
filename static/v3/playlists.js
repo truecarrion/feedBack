@@ -18,6 +18,24 @@
     // rejection can't abort rendering — matches the "degrades gracefully"
     // contract and the other v3 modules' jget/jsend.
     async function jget(u) { try { const r = await fetch(u); return r.ok ? r.json() : null; } catch (e) { return null; } }
+
+    // Instrument-aware tuning lookup — mirrors the main library's _rowTuningRaw
+    // and the v3 dashboard / songs card. Without it a bassist sees the guitar
+    // tuning on playlist rows.
+    function _rowTuningRaw(song) {
+        let instrument = 'guitar-lead';
+        try {
+            const wt = sm && sm.workingTuning;
+            if (wt && typeof wt.get === 'function') {
+                const cur = wt.get();
+                if (cur && cur.instrument === 'bass') instrument = 'bass';
+            }
+        } catch (_) { /* capability absent — default to lead guitar */ }
+        const field = instrument === 'bass' ? 'bass_tuning_name'
+            : instrument === 'guitar-rhythm' ? 'rhythm_tuning_name' : '';
+        if (field && song[field]) return song[field];
+        return song.tuning || song.tuning_name || '';
+    }
     async function jsend(method, u, body) {
         try {
             const r = await fetch(u, {
@@ -237,8 +255,9 @@
         // The chip carries its own tuning so the post-paint check can colour it
         // in place (green = play it now, amber = needs a retune, dimmed ? =
         // couldn't tell) without re-rendering the list.
-        const tuning = s.tuning_name
-            ? '<span data-tuning-chip class="ml-2 text-[0.625rem] bg-fb-mid text-black font-bold px-1.5 py-0.5 rounded-sm" title="' + esc(s.tuning_name) + '">' + esc(s.tuning_name) + '</span>' : '';
+        const tuningRaw = _rowTuningRaw(s);
+        const tuning = tuningRaw
+            ? '<span data-tuning-chip class="ml-2 text-[0.625rem] bg-fb-mid text-black font-bold px-1.5 py-0.5 rounded-sm" title="' + esc(tuningRaw) + '">' + esc(tuningRaw) + '</span>' : '';
         // ── Curated-album slot extras (P6) — mixes/saved emit none of this ──
         // A slot plays its RESOLVED chart (data-play-fn: the pinned file, or
         // the work's current keeper when the pinned file is gone) with its
@@ -580,7 +599,7 @@
             'slot-chart', c.filename,
             c.filename === slot.filename || (!slotInList && c.filename === curFn),
             esc(c.title) + (c.is_representative ? ' <span class="text-[0.625rem] text-fb-primary">● preferred</span>' : ''),
-            esc((c.tuning_name ? c.tuning_name + ' · ' : '') + c.filename))).join('');
+            esc((_rowTuningRaw(c) ? _rowTuningRaw(c) + ' · ' : '') + c.filename))).join('');
         const arrRows = [radio('slot-arr', '', !slot.arrangement, 'Full song <span class="text-[0.625rem] text-fb-textDim">(default)</span>', '')]
             .concat((slot.arrangements || []).map((a) => {
                 const name = (a && (a.smart_name || a.name)) || '';

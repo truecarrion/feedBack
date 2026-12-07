@@ -1087,7 +1087,7 @@
         if (!data || !Array.isArray(data.charts) || !data.charts.length || !menu.isConnected) return;
         menu.innerHTML = data.charts.map((c) => {
             const tl = (typeof window.displayTuningName === 'function')
-                ? window.displayTuningName(c.tuning_name || c.tuning) : (c.tuning_name || '');
+                ? window.displayTuningName(shownTuningName(c)) : shownTuningName(c);
             return '<button data-ver="' + esc(c.filename) + '" title="' + esc(c.filename) + '" class="w-full text-left px-3 py-1.5 hover:bg-fb-card/60 text-fb-text">' +
                 (c.is_representative ? '<span class="text-fb-primary">●</span> ' : '') + esc(c.title) +
                 (tl ? '<span class="text-[0.625rem] text-fb-textDim ml-1">' + esc(tl) + '</span>' : '') +
@@ -1161,7 +1161,7 @@
         function render() {
             const rows = charts.map((c) => {
                 const tl = (typeof window.displayTuningName === 'function')
-                    ? window.displayTuningName(c.tuning_name || c.tuning) : (c.tuning_name || '');
+                    ? window.displayTuningName(shownTuningName(c)) : shownTuningName(c);
                 const meta = [tl, (c.arrangements || []).map((a) => a.name).join('/'), c.format]
                     .filter(Boolean).join(' · ');
                 return '<label class="flex items-start gap-2 px-2 py-1.5 rounded hover:bg-fb-card/50 cursor-pointer">' +
@@ -1333,8 +1333,8 @@
             ? (data.preferred_source === 'user' ? 'Preferred — your pick' : 'Preferred (auto)')
             : '';
         const tuningLabel = (typeof window.displayTuningName === 'function')
-            ? window.displayTuningName(c.tuning_name || c.tuning)
-            : (c.tuning_name || '');
+            ? window.displayTuningName(shownTuningName(c))
+            : shownTuningName(c);
         const meta = [fmtLabel(c), tuningLabel,
             (c.arrangements || []).map((a) => a.name).join('/'),
             c.year ? String(c.year) : '']
