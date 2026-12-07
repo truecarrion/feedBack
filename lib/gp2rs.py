@@ -75,6 +75,8 @@ class RsNote:
     # Teaching mark (§6.2.2): fret-hand finger (-1 unset, 0 thumb..4 pinky).
     # Display only — never used for grading.
     fret_finger: int = -1
+    # Strumming direction: -1 unset, 0 down-strum, 1 up-strum.
+    pick_direction: int = -1
 
 
 @dataclass
@@ -834,14 +836,12 @@ def convert_track(
                         rn.bend_values = curve
 
                     if eff.hammer:
-                        # HO vs PO from pitch direction off the prior note on the
-                        # string (descending = pull-off). last_note_per_string is
-                        # still the previous note here (updated after append).
-                        _prevn = last_note_per_string.get(rs_str)
-                        if _prevn is not None and _prevn.fret > fret:
-                            rn.pull_off = True
-                        else:
-                            rn.hammer_on = True
+                        # GP sets the hammer flag on the SOURCE note (the picked
+                        # note), not the destination. The legato note actually
+                        # played is the NEXT note on this string — that's where
+                        # hammer_on / pull_off belongs. Defer to the post-pass
+                        # where the full per-string sequence is known.
+                        pending_slides.append((rn, rs_str, "hammer"))
 
                     if eff.slides:
                         for slide in eff.slides:
@@ -852,7 +852,11 @@ def convert_track(
                                 # Pitched slide to the next note on this string;
                                 # slide_to (the target fret) is filled in by the
                                 # post-pass below once all notes are known.
-                                rn.link_next = True
+                                # Only a LEGATO slide links (the target is a
+                                # continuation); a shift slide re-picks its
+                                # target, so link_next stays False.
+                                if slide == guitarpro.SlideType.legatoSlideTo:
+                                    rn.link_next = True
                                 pending_slides.append((rn, rs_str, "pitched"))
                             elif slide == guitarpro.SlideType.outDownwards:
                                 pending_slides.append((rn, rs_str, "down"))
@@ -872,12 +876,28 @@ def convert_track(
                         rn.palm_mute = True
                     if eff.accentuatedNote or eff.heavyAccentuatedNote:
                         rn.accent = True
-                    if eff.ghostNote:
-                        rn.mute = True
+                    # Ghost notes are quiet pitched notes, not dead (X) notes.
+                    # Charting them as mute changes what the player is asked to
+                    # play. Real dead notes are NoteType.dead (handled above).
                     if getattr(eff, "vibrato", False):
                         rn.vibrato = True
                     if eff.tremoloPicking:
                         rn.tremolo = True
+
+                    # Strumming direction from the beat-level pick stroke.
+                    # Map PyGuitarPro's BeatStrokeDirection enum to the
+                    # RS convention: none→-1, down→0, up→1.
+                    _ps = getattr(eff, "pickStroke", None)
+                    if _ps is not None:
+                        try:
+                            _ps_name = _ps.name if hasattr(_ps, "name") else str(_ps)
+                        except Exception:
+                            _ps_name = str(_ps)
+                        if _ps_name.lower() in ("down", "downstroke"):
+                            rn.pick_direction = 0
+                        elif _ps_name.lower() in ("up", "upstroke"):
+                            rn.pick_direction = 1
+                        # "none" / unknown → leave at -1 (unset)
 
                     # Fret-hand fingering -> fg teaching mark (§6.2.2). Same
                     # Fingering enum + value convention as the chord path.
@@ -1040,33 +1060,54 @@ def convert_track(
                 _nxt = next((x for x in _seq if x.time > _rn.time), None)
                 if _nxt is not None and _nxt.fret != _rn.fret:
                     _rn.slide_to = _nxt.fret
+            elif _kind == "hammer":
+                # The source note (_rn) carries GP's hammer flag; the
+                # destination is the next note on this string. Mark the
+                # destination, not the source.
+                _seq = _by_string.get(_sstr, [])
+                _nxt = next((x for x in _seq if x.time > _rn.time), None)
+                if _nxt is not None:
+                    if _rn.fret > _nxt.fret:
+                        _nxt.pull_off = True
+                    else:
+                        _nxt.hammer_on = True
             elif _kind == "down":
-                _rn.slide_unpitch_to = max(1, _rn.fret - 5)
+                _target = max(0, _rn.fret - 5)
+                if _target != _rn.fret:
+                    _rn.slide_unpitch_to = _target
             elif _kind == "up":
                 _rn.slide_unpitch_to = _rn.fret + 5
 
     # ── Compute anchors ───────────────────────────────────────────────────
     # Exclude open strings (fret 0) — they span the full highway and
-    # shouldn't cause the fret range to shift
+    # shouldn't cause the fret range to shift.
+    #
+    # Group by ONSET (time), not per note: a chord strummed at one time is
+    # one hand position, not N. The anchor fret is the LOWEST fretted note
+    # of the onset (index finger on the bottom of the shape) — no -1 offset.
+    # Window is `width` frets (anchor_lo .. anchor_lo + width - 1).
     anchors = []
-    all_timed_frets = [(n.time, n.fret) for n in rs_notes if n.fret > 0]
+    _onsets: dict[float, list[int]] = {}
+    for n in rs_notes:
+        if n.fret > 0:
+            _onsets.setdefault(n.time, []).append(n.fret)
     for c in rs_chords:
         for cn in c.notes:
             if cn.fret > 0:
-                all_timed_frets.append((cn.time, cn.fret))
-    all_timed_frets.sort()
+                _onsets.setdefault(c.time, []).append(cn.fret)
 
-    # Always start with an anchor at the beginning
-    first_fret = all_timed_frets[0][1] if all_timed_frets else 1
-    anchors.append(RsAnchor(time=audio_offset, fret=max(1, first_fret - 1), width=4))
-
-    for t, fret in all_timed_frets:
-        anchor_lo = anchors[-1].fret
-        anchor_hi = anchor_lo + anchors[-1].width
-        if fret < anchor_lo or fret > anchor_hi:
-            new_fret = max(1, fret - 1)
-            if new_fret != anchors[-1].fret:
-                anchors.append(RsAnchor(time=t, fret=new_fret, width=4))
+    _sorted_times = sorted(_onsets)
+    if _sorted_times:
+        first_fret = min(_onsets[_sorted_times[0]])
+        anchors.append(RsAnchor(time=audio_offset, fret=max(1, first_fret), width=4))
+        for t in _sorted_times[1:]:
+            lo_fret = min(_onsets[t])
+            anchor_lo = anchors[-1].fret
+            anchor_hi = anchor_lo + anchors[-1].width - 1
+            if lo_fret < anchor_lo or lo_fret > anchor_hi:
+                new_fret = max(1, lo_fret)
+                if new_fret != anchors[-1].fret:
+                    anchors.append(RsAnchor(time=t, fret=new_fret, width=4))
 
     # ── Compute song length ───────────────────────────────────────────────
     # End of the final scheduled measure in *output* time. After expansion
@@ -1209,6 +1250,7 @@ def _build_xml(
             "accent": "1" if n.accent else "0",
             "linkNext": "1" if n.link_next else "0",
             "tap": "1" if n.tap else "0",
+            "pickDirection": str(n.pick_direction),
             "ignore": "0",
         }
         attrs.update(_bend_shape_xml_attrs(n))
@@ -1242,6 +1284,7 @@ def _build_xml(
                 "accent": "1" if cn.accent else "0",
                 "linkNext": "1" if cn.link_next else "0",
                 "tap": "1" if cn.tap else "0",
+                "pickDirection": str(cn.pick_direction),
                 "ignore": "0",
             }
             cn_attrs.update(_bend_shape_xml_attrs(cn))
@@ -1747,8 +1790,9 @@ def convert_drum_track(
                     if eff.accentuatedNote or eff.heavyAccentuatedNote:
                         rn.accent = True
                     # Ghost notes: mark as mute (low velocity)
-                    if eff.ghostNote:
-                        rn.mute = True
+                    # Ghost notes are quiet pitched notes, not dead (X) notes.
+                    # Charting them as mute changes what the player is asked to
+                    # play. Real dead notes are NoteType.dead (handled above).
 
                     beat_notes.append(rn)
 

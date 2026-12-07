@@ -1446,16 +1446,19 @@ def _resolve_pending_slides(rs_notes, rs_chords, pending_slides):
             _nxt = next((x for x in _seq if x.time > _rn.time), None)
             if _nxt is not None and _nxt.fret != _rn.fret:
                 _rn.slide_to = _nxt.fret
-                if not _is_grace:
-                    # Normal slide: suppress the target gem so the slide connects
-                    # (matches GP5). A grace target is re-struck — keep its gem.
+                if not _is_grace and (_flags & 0b0010):
+                    # Only a LEGATO slide links (target is a continuation);
+                    # a shift slide re-picks its target. Flag bit 0b0010 =
+                    # legato; 0b0001 = shift.
                     _rn.link_next = True
                 if _rn.sustain <= 0:
                     _gap = _nxt.time - _rn.time
                     if _gap > 0:
                         _rn.sustain = _gap
         elif _flags & 0b0100:      # slide out, downwards (unpitched)
-            _rn.slide_unpitch_to = max(1, _rn.fret - 5)
+            _target = max(0, _rn.fret - 5)
+            if _target != _rn.fret:
+                _rn.slide_unpitch_to = _target
         elif _flags & 0b1000:      # slide out, upwards (unpitched)
             _rn.slide_unpitch_to = _rn.fret + 5
 
@@ -1878,6 +1881,17 @@ def convert_file(
                                     # child, not a <Property>, so read it off
                                     # note_el rather than the property map.
                                     rn.fret_finger = _gpif_left_fingering(note_el)
+                                    # Strumming direction: GPIF <Stroke><Direction>
+                                    # property. Map to RS convention: none→-1,
+                                    # down→0, up→1.
+                                    if 'Stroke' in _tp:
+                                        _strok_dir = (
+                                            _tp['Stroke'].findtext('Direction')
+                                            or '').strip().lower()
+                                        if _strok_dir in ('down', 'downstroke'):
+                                            rn.pick_direction = 0
+                                        elif _strok_dir in ('up', 'upstroke'):
+                                            rn.pick_direction = 1
                                     if 'HarmonicType' in _tp:
                                         _ht = (_tp['HarmonicType'].findtext('HType')
                                                or '').strip().lower()
@@ -1996,24 +2010,33 @@ def convert_file(
         rs_notes.sort(key=lambda n: n.time)
         rs_chords.sort(key=lambda c: c.time)
 
-        # Anchors
+        # Anchors — grouped by onset (time), anchor at the lowest fret of
+        # the shape (no -1 offset), window = width frets.
         if is_drum or is_keys:
             anchors = [RsAnchor(time=audio_offset, fret=1, width=24)]
         else:
-            all_frets = [(n.time, n.fret) for n in rs_notes if n.fret > 0]
+            _onsets: dict[float, list[int]] = {}
+            for n in rs_notes:
+                if n.fret > 0:
+                    _onsets.setdefault(n.time, []).append(n.fret)
             for c in rs_chords:
                 for cn in c.notes:
                     if cn.fret > 0:
-                        all_frets.append((cn.time, cn.fret))
-            all_frets.sort()
-            first_fret = all_frets[0][1] if all_frets else 1
-            anchors = [RsAnchor(time=audio_offset, fret=max(1, first_fret - 1), width=4)]
-            for t_f, fret in all_frets:
-                lo = anchors[-1].fret
-                if fret < lo or fret > lo + anchors[-1].width:
-                    new_f = max(1, fret - 1)
-                    if new_f != anchors[-1].fret:
-                        anchors.append(RsAnchor(time=t_f, fret=new_f, width=4))
+                        _onsets.setdefault(c.time, []).append(cn.fret)
+            _sorted_times = sorted(_onsets)
+            if _sorted_times:
+                first_fret = min(_onsets[_sorted_times[0]])
+                anchors = [RsAnchor(time=audio_offset, fret=max(1, first_fret), width=4)]
+                for t_f in _sorted_times[1:]:
+                    lo_fret = min(_onsets[t_f])
+                    lo = anchors[-1].fret
+                    hi = lo + anchors[-1].width - 1
+                    if lo_fret < lo or lo_fret > hi:
+                        new_f = max(1, lo_fret)
+                        if new_f != anchors[-1].fret:
+                            anchors.append(RsAnchor(time=t_f, fret=new_f, width=4))
+            else:
+                anchors = [RsAnchor(time=audio_offset, fret=1, width=4)]
 
         song_length = current_time + audio_offset
 
