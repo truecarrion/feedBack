@@ -48,6 +48,25 @@
             '" onerror="this.style.visibility=\'hidden\'">';
     }
 
+    // Instrument-aware tuning lookup — mirrors the main library's _rowTuningRaw.
+    // The v3 dashboard previously read song.tuning_name (guitar-level) directly,
+    // so a bassist saw the guitar tuning. Now it checks the working-tuning
+    // capability for the player's instrument and picks the matching field.
+    function _rowTuningRaw(song) {
+        let instrument = 'guitar-lead';
+        try {
+            const wt = sm && sm.workingTuning;
+            if (wt && typeof wt.get === 'function') {
+                const cur = wt.get();
+                if (cur && cur.instrument === 'bass') instrument = 'bass';
+            }
+        } catch (_) { /* capability absent — default to lead guitar */ }
+        const field = instrument === 'bass' ? 'bass_tuning_name'
+            : instrument === 'guitar-rhythm' ? 'rhythm_tuning_name' : '';
+        if (field && song[field]) return song[field];
+        return song.tuning || song.tuning_name || '';
+    }
+
     function tuningChip(name, cls) {
         if (!name) return '';
         return '<span class="' + (cls || '') + ' bg-fb-mid text-black text-xs font-bold px-2 py-1 rounded-sm">' + esc(name) + '</span>';
@@ -138,7 +157,7 @@
                 '<button id="v3-continue" data-tour="continue" class="group relative text-left rounded-xl overflow-hidden border border-fb-border/50 bg-fb-card aspect-square self-start flex flex-col justify-end">' +
                 songArt(cont.art_url, 'absolute inset-0 w-full h-full object-cover opacity-60 group-hover:opacity-70 transition') +
                 '<div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></div>' +
-                tuningChip(cont.tuning_name, 'absolute top-3 right-3') +
+                tuningChip(_rowTuningRaw(cont), 'absolute top-3 right-3') +
                 '<div class="relative p-4">' +
                 '<div class="flex items-center justify-between gap-2 mb-1"><span class="text-xs uppercase tracking-wider text-fb-textDim">Continue Playing</span>' + fmtTag(cont) + '</div>' +
                 '<div class="text-fb-text font-bold truncate">' + esc(cont.title) + '</div>' +
@@ -150,7 +169,7 @@
                 '<button id="v3-pick" data-tour="continue" data-fn="' + esc(pick.filename) + '" class="group relative text-left rounded-xl overflow-hidden border border-fb-border/50 bg-fb-card aspect-square self-start flex flex-col justify-end">' +
                 songArt(libArtUrl(pick), 'absolute inset-0 w-full h-full object-cover opacity-60 group-hover:opacity-70 transition') +
                 '<div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></div>' +
-                tuningChip(pick.tuning_name, 'absolute top-3 right-3') +
+                tuningChip(_rowTuningRaw(pick), 'absolute top-3 right-3') +
                 '<div class="relative p-4">' +
                 '<div class="flex items-center justify-between gap-2 mb-1"><span class="text-xs uppercase tracking-wider text-fb-textDim">Pick a song</span>' + fmtTag(pick) + '</div>' +
                 '<div class="text-fb-text font-bold truncate">' + esc(pick.title) + '</div>' +
