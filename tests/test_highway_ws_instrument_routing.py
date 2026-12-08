@@ -221,3 +221,65 @@ def test_guitar_pin_by_raw_name_honored_in_smart_mode(make_client):
     with TestClient(server.app) as client:
         idx = _arr_index(client, "/ws/highway/gtrsm.sloppak?naming_mode=smart")
     assert idx == 2  # the pinned Lead 3, not the canonical Lead (index 0)
+
+
+def test_follow_instrument_bassist_lead_record_opens_bass(make_client):
+    # A bassist's stored Lead record, reopened with follow_instrument, must
+    # route to the Bass part (Lead doesn't match bass) (#1138).
+    server = make_client(instrument="bass")
+    _write_sloppak(
+        server._get_dlc_dir(), "fi1",
+        [("lead", "Lead"), ("bass", "Bass")],
+    )
+    with TestClient(server.app) as client:
+        idx = _arr_index(client, "/ws/highway/fi1.sloppak?arrangement=0&follow_instrument=1")
+    assert idx == 1  # routed to Bass, not the stored Lead (index 0)
+
+
+def test_follow_instrument_absent_explicit_request_still_wins(make_client):
+    # Without the flag, an explicit arrangement request always wins (#1138).
+    server = make_client(instrument="bass")
+    _write_sloppak(
+        server._get_dlc_dir(), "fi2",
+        [("lead", "Lead"), ("bass", "Bass")],
+    )
+    with TestClient(server.app) as client:
+        idx = _arr_index(client, "/ws/highway/fi2.sloppak?arrangement=0")
+    assert idx == 0  # the explicit Lead, even for a bassist
+
+
+def test_follow_instrument_bass2_stays_bass2(make_client):
+    # A stored "Bass 2" record that matches the instrument is kept (#1138).
+    server = make_client(instrument="bass")
+    _write_sloppak(
+        server._get_dlc_dir(), "fi3",
+        [("lead", "Lead"), ("bass", "Bass"), ("bass2", "Bass 2")],
+    )
+    with TestClient(server.app) as client:
+        idx = _arr_index(client, "/ws/highway/fi3.sloppak?arrangement=2&follow_instrument=1")
+    assert idx == 2  # the stored Bass 2 is kept (it matches bass)
+
+
+def test_follow_instrument_no_matching_part_keeps_stored(make_client):
+    # A song with no bass part keeps the stored arrangement (#1138).
+    server = make_client(instrument="bass")
+    _write_sloppak(
+        server._get_dlc_dir(), "fi4",
+        [("lead", "Lead"), ("rhythm", "Rhythm")],
+    )
+    with TestClient(server.app) as client:
+        idx = _arr_index(client, "/ws/highway/fi4.sloppak?arrangement=0&follow_instrument=1")
+    assert idx == 0  # no bass part, so the stored Lead is kept
+
+
+def test_follow_instrument_guitarist_bass_record_opens_lead(make_client):
+    # A guitarist's stored Bass record, reopened with follow_instrument, must
+    # route to the Lead part (Bass doesn't match guitar) (#1138).
+    server = make_client(instrument="guitar")
+    _write_sloppak(
+        server._get_dlc_dir(), "fi5",
+        [("lead", "Lead"), ("bass", "Bass")],
+    )
+    with TestClient(server.app) as client:
+        idx = _arr_index(client, "/ws/highway/fi5.sloppak?arrangement=1&follow_instrument=1")
+    assert idx == 0  # routed to Lead, not the stored Bass (index 1)

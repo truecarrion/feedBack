@@ -736,6 +736,16 @@ export async function playSong(filename, arrangement, options) {
     const wsParams = new URLSearchParams();
     if (arrangement !== undefined) wsParams.set('arrangement', arrangement);
     wsParams.set('naming_mode', _getArrangementNamingMode());
+    // Consume Home's one-time follow_instrument flag (Continue Playing / Jump
+    // back in). It's out of band, like the play queue's _consumeInternalPlay,
+    // because plugin playSong wrappers drop the options object. With the flag,
+    // the server keeps the stored arrangement only if it matches the selected
+    // instrument, else routes to the instrument's part (#1138).
+    const _fb = window.feedBack;
+    if (_fb && _fb._followInstrumentOnce) {
+        _fb._followInstrumentOnce = false;
+        wsParams.set('follow_instrument', '1');
+    }
     const wsUrl = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/highway/${decodeURIComponent(filename)}?${wsParams.toString()}`;
     window.highway.connect(wsUrl);
     _resetSectionPracticeLog();

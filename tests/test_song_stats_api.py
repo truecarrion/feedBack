@@ -506,3 +506,20 @@ def test_seconds_validation_rejects_nonfinite(client, token):
         headers={"Content-Type": "application/json"},
     )
     assert r.status_code == 400
+
+
+def test_recent_dedupes_a_song_with_two_played_parts(client, server):
+    # "Jump back in" must list each song ONCE, not once per played arrangement —
+    # a song with a Lead and a Bass part played appears as a single row holding
+    # the NEWEST arrangement (#1138).
+    db = server.meta_db
+    db.put("song.archive", 0, 0, {"arrangements": [{"name": "Lead"}, {"name": "Bass"}]})
+    client.post("/api/stats", json={"filename": "song.archive", "arrangement": 0,
+                                   "score": 100, "accuracy": 0.5})
+    client.post("/api/stats", json={"filename": "song.archive", "arrangement": 1,
+                                   "score": 200, "accuracy": 0.6})
+    recent = client.get("/api/stats/recent?limit=10").json()
+    rows = [r for r in recent if r["filename"] == "song.archive"]
+    assert len(rows) == 1, f"song listed {len(rows)}x, expected exactly once"
+    # The surviving row is the most recently played part (Bass, index 1).
+    assert rows[0]["arrangement"] == 1

@@ -313,6 +313,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine (`app.js`, `highway.js`, `playSong`, `showScreen`, the capability registry).
 
 ### Fixed
+- **Home reopens the selected instrument's part (#1138).** Continue Playing and
+  Jump back in now open the part for the instrument chosen in Settings, not
+  whichever part was played last. Previously `song_stats` kept one row per
+  arrangement and both Home entries reopened the arrangement in the newest row,
+  so a bassist's accidentally-played Lead pinned Lead forever. Two changes:
+  (a) `recent_songs` dedupes `/api/stats/recent` to one row per song (its newest
+  arrangement), so a song with two played parts isn't listed twice; (b) Home
+  arms a one-time `follow_instrument` flag that `playSong` forwards to the
+  highway WS, where `ws_highway` keeps the requested arrangement only if it
+  matches the selected instrument (bass / guitar) — otherwise it routes as for
+  a fresh open. A song with no part for the instrument keeps the requested part;
+  manual plays (no flag) are unchanged.
 - **A focused player button no longer swallows keys (#1139).** In the player, a
   keyboard shortcut now still fires when a `<button>` has focus (a speed preset,
   a transport button, or a rail button after a click). Previously a focused

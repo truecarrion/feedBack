@@ -212,10 +212,12 @@ def api_record_stats(data: dict):
 
 @router.get("/api/stats/recent")
 def api_recent_stats(limit: int = 12):
-    """Recently-played rows joined to song metadata for 'Jump back in'."""
+    """Recently-played songs (one row each) joined to song metadata for
+    'Jump back in'. recent_songs dedupes by song so a song with two played
+    parts isn't listed twice (#1138)."""
     from urllib.parse import quote
     out = []
-    for r in appstate.meta_db.recent_stats(limit):
+    for r in appstate.meta_db.recent_songs(limit):
         meta = appstate.meta_db.conn.execute(
             "SELECT title, artist, tuning_name FROM songs WHERE filename = ?",
             (r["filename"],),

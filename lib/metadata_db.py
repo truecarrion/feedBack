@@ -2362,6 +2362,25 @@ class MetadataDB:
         ).fetchall()
         return [dict(zip(self._STATS_COLS, r)) for r in rows]
 
+    def recent_songs(self, limit: int = 12) -> list[dict]:
+        """One row per recently-played song (its newest arrangement row), most
+        recent first, for 'Jump back in' / 'Continue Playing'. Unlike
+        recent_stats (one row per arrangement), this shows each song exactly
+        once, so a song with two played parts isn't listed twice (#1138)."""
+        limit = max(1, min(100, int(limit)))
+        cols = ", ".join(self._STATS_COLS)
+        rows = self.conn.execute(
+            "SELECT " + cols +
+            " FROM (SELECT " + cols +
+            ", ROW_NUMBER() OVER (PARTITION BY filename "
+            "ORDER BY last_played_at DESC) AS _rn"
+            " FROM song_stats WHERE last_played_at IS NOT NULL "
+            + self._existing_song_filter() + ")" +
+            " WHERE _rn = 1 ORDER BY last_played_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(zip(self._STATS_COLS, r)) for r in rows]
+
     def best_accuracy_map(self) -> dict:
         """{filename: best_accuracy} across all arrangements, for batch-badging
         the library grid in one request. Includes every SCORED song (plays > 0)

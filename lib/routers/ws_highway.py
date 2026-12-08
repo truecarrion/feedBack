@@ -107,6 +107,20 @@ def _pick_smart_arrangement(
     return 0
 
 
+def _arr_matches_instrument(arr, instrument: str) -> bool:
+    """Whether arrangement ``arr`` is a part for ``instrument`` (bass / guitar).
+
+    Drums / keys have no dedicated part check, so they always match — an
+    explicit arrangement request for those stays as-is. Used by the
+    follow_instrument reopen guard (#1138)."""
+    inst = (instrument or "").strip().lower()
+    if inst == "bass":
+        return arrangement_is_bass(arr)
+    if inst == "guitar":
+        return not arrangement_is_bass(arr)
+    return True
+
+
 def _sanitized_song_offset(song) -> float:
     """Return song.offset coerced to a finite float, or 0.0.
 
@@ -158,7 +172,8 @@ def _drum_part_id_for_wire(drum_parts: list[dict] | None, selected_id: str | Non
 
 @router.websocket("/ws/highway/{filename:path}")
 async def highway_ws(websocket: WebSocket, filename: str, arrangement: int = -1,
-                     naming_mode: str = "legacy", drum_part: str = ""):
+                     naming_mode: str = "legacy", drum_part: str = "",
+                     follow_instrument: int = 0):
     """Stream song data for the highway renderer over WebSocket.
 
     `drum_part` selects WHICH drum part's tab streams when the pack carries
@@ -248,22 +263,44 @@ async def highway_ws(websocket: WebSocket, filename: str, arrangement: int = -1,
         smart_names = compute_smart_names(song.arrangements)
 
         # Pick arrangement: explicit request > user preference > most notes
+        # Read the user's config once: their selected instrument (route the chart
+        # to the matching part) and their default-arrangement preference. Read
+        # up front (not in the no-explicit-arrangement branch) so a
+        # follow_instrument reopen can check the selected instrument (#1138).
+        pref = ""
+        sel_instrument = ""
+        config_file = appstate.config_dir / "config.json"
+        if config_file.exists():
+            try:
+                _cfg = json.loads(config_file.read_text(encoding="utf-8"))
+                pref = _cfg.get("default_arrangement", "")
+                sel_instrument = (_cfg.get("instrument", "") or "")
+            except Exception:
+                pass
         best = -1
+        # An explicit arrangement request wins by default. A follow_instrument
+        # reopen (Continue Playing / Jump back in) passes the stored index, but
+        # it must only stick if it matches the selected instrument — otherwise a
+        # bassist's accidentally-played Lead would pin Lead for good (#1138). A
+        # song with no part for the instrument keeps the requested part. When the
+        # guard declines the stored part it routes as for a fresh open (by
+        # instrument and the pinned default part) via the branch below.
+        explicit_ok = False
         if 0 <= arrangement < len(song.arrangements):
+            _inst = sel_instrument.strip().lower()
+            if follow_instrument and _inst in ("bass", "guitar"):
+                _has_part = any(
+                    _arr_matches_instrument(a, _inst) for a in song.arrangements
+                )
+                explicit_ok = (
+                    _arr_matches_instrument(song.arrangements[arrangement], _inst)
+                    or not _has_part
+                )
+            else:
+                explicit_ok = True
+        if explicit_ok:
             best = arrangement
         else:
-            # Read the user's config once: their selected instrument (route the chart
-            # to the matching part) and their default-arrangement preference.
-            pref = ""
-            sel_instrument = ""
-            config_file = appstate.config_dir / "config.json"
-            if config_file.exists():
-                try:
-                    _cfg = json.loads(config_file.read_text(encoding="utf-8"))
-                    pref = _cfg.get("default_arrangement", "")
-                    sel_instrument = (_cfg.get("instrument", "") or "")
-                except Exception:
-                    pass
             # Instrument routing: load the part that matches the selected instrument so
             # "your instrument" and "the chart you play" line up. The default ordering
             # is Lead/guitar-first, so without this a bass player gets handed a guitar

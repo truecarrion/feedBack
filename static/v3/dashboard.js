@@ -106,6 +106,11 @@
         // both so resume reopens the exact arrangement the user left, not the
         // default. It has no start-time arg, so play then best-effort seek once
         // the session is up (constitution: highway WS).
+        // Arm follow_instrument so the server keeps the stored part only if it
+        // matches the selected instrument, else routes to the instrument's part
+        // (#1138). Out of band (like the play queue's _consumeInternalPlay) because
+        // plugin playSong wrappers drop the options object.
+        if (window.feedBack) window.feedBack._followInstrumentOnce = true;
         Promise.resolve(window.playSong(enc(filename), arrangement)).then(() => {
             if (Number.isFinite(lastPosition) && lastPosition > 0 && sm && typeof sm.seek === 'function') {
                 setTimeout(() => { try { sm.seek(lastPosition, 'continue-playing'); } catch (e) { /* */ } }, 800);
@@ -257,6 +262,10 @@
                 if (!window.playSong) return;
                 // /api/stats/recent rows are arrangement-specific — reopen the
                 // arrangement that was actually played, not the default.
+                // Arm follow_instrument so a stored part that doesn't match the
+                // selected instrument routes to the instrument's part (#1138);
+                // out of band because plugin playSong wrappers drop options.
+                if (window.feedBack) window.feedBack._followInstrumentOnce = true;
                 const arr = b.getAttribute('data-arr');
                 window.playSong(enc(b.getAttribute('data-recent')), arr === '' || arr == null ? undefined : Number(arr));
             }));
