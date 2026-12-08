@@ -5917,7 +5917,10 @@
             g.fillStyle = '#ffffff';
             g.fill();
             g.lineWidth = S * 0.122;
-            g.strokeStyle = '#' + (hex >>> 0).toString(16).padStart(6, '0');
+            // Black outline (not the string colour) so the white triangle reads
+            // on light gems (the yellow A string, pastels) where a same-colour
+            // outline vanished; matches the slap / pop marks (#1143).
+            g.strokeStyle = '#000000';
             g.stroke();
             const mat = new T.SpriteMaterial({
                 map: new T.CanvasTexture(c), transparent: true,

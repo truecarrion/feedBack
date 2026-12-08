@@ -313,6 +313,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine (`app.js`, `highway.js`, `playSong`, `showScreen`, the capability registry).
 
 ### Fixed
+- **Black outline on the 3D hammer-on / pull-off marks (#1143).** The white ▲ /
+  ▼ triangle was outlined in the string's own colour, so on a light gem (the
+  yellow A string in the default palette, and most pastels) the outline matched
+  the gem and the mark nearly vanished. `triMat` now strokes it in black
+  (matching the slap / pop marks); fill, size, placement and the material cache
+  are unchanged.
 - **The missed-note gem is now visible + provider-color-driven (#1146).** A
   missed note on the highway rendered as one hardcoded-red circle at 0.4·α over
   a same-size gem — effectively invisible, and the red sat directly on the E
