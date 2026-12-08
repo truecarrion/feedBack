@@ -122,6 +122,9 @@ const _TUNING_BASE_MIDI = {
     7: [35, 40, 45, 50, 55, 59, 64],
     8: [30, 35, 40, 45, 50, 55, 59, 64],
 };
+// The table's string-count-6 entry is the 6-string GUITAR base; a 6-string BASS
+// is B E A D G C (#1108).
+const _BASS_6_BASE_MIDI = [23, 28, 33, 38, 43, 48];
 
 const _TUNING_NOTE_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
@@ -136,6 +139,8 @@ function _tuningOffsetsToFreqs(offsets, isBass) {
     let base;
     if (len === 4 || len === 5) {
         base = isBass ? _TUNING_BASE_MIDI[len] : _TUNING_BASE_MIDI[6];
+    } else if (len === 6 && isBass) {
+        base = _BASS_6_BASE_MIDI;
     } else {
         base = _TUNING_BASE_MIDI[len] || _TUNING_BASE_MIDI[6];
     }

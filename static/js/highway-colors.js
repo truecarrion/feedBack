@@ -148,6 +148,10 @@ function _hwcSlotKeysForChart(sc, isBass) {
     if (isBass) {
         if (sc <= 4) return ['lowE', 'A', 'D', 'G'].slice(0, sc);
         if (sc === 5) return ['low7', 'lowE', 'A', 'D', 'G'];
+        // 6-string bass is B E A D G C: Low B, Low E, A, D, G, and the high C
+        // (the string above G) takes the B slot, as the string above G does on
+        // guitar (#1108).
+        if (sc === 6) return ['low7', 'lowE', 'A', 'D', 'G', 'B'];
         return ['low8', 'low7', 'lowE', 'A', 'D', 'G'].slice(0, sc);
     }
     if (sc <= 6) return ['lowE', 'A', 'D', 'G', 'B', 'highE'].slice(0, sc);

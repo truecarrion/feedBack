@@ -62,6 +62,18 @@ test('displayTuningTargets: bass 4-string is low-to-high notes', () => {
     assert.equal(targets, 'E A D G');
 });
 
+test('displayTuningTargets: 6-string bass is B E A D G C, not guitar (#1108)', () => {
+    const targets = displayTuningTargets([0, 0, 0, 0, 0, 0], { arrangement: 'Bass', stringCount: 6, isBass: true });
+    assert.equal(targets, 'B E A D G C');
+});
+
+test('displayTuningTargetDetails: 6-string bass octaves are B0..C3 (#1108)', () => {
+    const details = displayTuningTargetDetails([0, 0, 0, 0, 0, 0], { arrangement: 'Bass', stringCount: 6, isBass: true });
+    assert.equal(details.length, 6);
+    assert.equal(details[0].title, '6th string: B0');
+    assert.equal(details[5].title, '1st string: C3');
+});
+
 test('displayTuningTargetDetails: includes string number and octave in titles', () => {
     const details = displayTuningTargetDetails([-2, 0, 0, 0, -2, -2], LEAD_CTX);
     assert.equal(details.length, 6);

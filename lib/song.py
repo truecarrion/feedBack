@@ -472,6 +472,10 @@ _TUNING_BASE_MIDI = {
     7: [35, 40, 45, 50, 55, 59, 64],
     8: [30, 35, 40, 45, 50, 55, 59, 64],
 }
+# The table above holds the 6-string GUITAR base at string count 6; a 6-string
+# BASS is B E A D G C (the importer's STANDARD_TUNING_BASS and tunings' bass-6
+# profile), not guitar. Handled in base_open_string_midis.
+_BASS_6_BASE_MIDI = [23, 28, 33, 38, 43, 48]
 
 
 def base_open_string_midis(string_count: int, is_bass: bool) -> list[int]:
@@ -484,6 +488,8 @@ def base_open_string_midis(string_count: int, is_bass: bool) -> list[int]:
     n = int(string_count)
     if n in (4, 5):
         return _TUNING_BASE_MIDI[n] if is_bass else _TUNING_BASE_MIDI[6]
+    if n == 6 and is_bass:
+        return _BASS_6_BASE_MIDI
     return _TUNING_BASE_MIDI.get(n, _TUNING_BASE_MIDI[6])
 
 

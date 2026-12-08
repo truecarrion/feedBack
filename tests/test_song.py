@@ -363,6 +363,11 @@ def test_base_open_string_midis_bass_vs_guitar():
     assert base_open_string_midis(6, False)[0] == 40   # guitar low E
     assert base_open_string_midis(4, True)[0] == 28    # bass low E
     assert base_open_string_midis(4, False)[0] == 40   # 4-string guitar voicing
+    # 6-string bass is B E A D G C, not the guitar base at string count 6 (#1108).
+    assert base_open_string_midis(6, True) == [23, 28, 33, 38, 43, 48]
+    # 7/8-string stay guitar; unknown counts fall back to the 6-string guitar base.
+    assert base_open_string_midis(7, False)[0] == 35
+    assert base_open_string_midis(9, False) == base_open_string_midis(6, False)
 
 
 def test_note_bend_values_rounded_on_wire():
