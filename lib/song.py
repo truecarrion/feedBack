@@ -6,6 +6,7 @@ import bisect
 import json
 import logging
 import math
+import re
 import xml.etree.ElementTree as ET
 
 log = logging.getLogger("feedBack.lib.song")
@@ -783,13 +784,14 @@ def compute_smart_names(arrangements: list[Arrangement]) -> list[str | None]:
     # flags are zero. "Combo" is a guitar arrangement (lead + rhythm combined)
     # — treat as Lead. load_song() also synthesises display names like
     # "Bonus Lead" / "Bass 2" when manifest data is missing, so we recognise
-    # those too and force the bonus flag for "Bonus *". `None` for the
-    # override means "leave the dataclass's bonus_arr alone".
+    # those too and force the bonus flag for "Bonus *". Numbered repeated
+    # charts ("Rhythm 2", "Lead 3") are matched by stripping the trailing
+    # number in _resolve. `None` for the override means "leave the
+    # dataclass's bonus_arr alone".
     _NAME_FALLBACK: dict[str, tuple[str, bool | None]] = {
         "lead": ("path_lead", None),
         "rhythm": ("path_rhythm", None),
         "bass": ("path_bass", None),
-        "bass 2": ("path_bass", None),
         "combo": ("path_lead", None),
         "bonus lead": ("path_lead", True),
         "bonus rhythm": ("path_rhythm", True),
@@ -810,7 +812,12 @@ def compute_smart_names(arrangements: list[Arrangement]) -> list[str | None]:
         if a.path_bass:
             return "path_bass", bool(a.bonus_arr)
         name = a.name if isinstance(a.name, str) else ""
-        entry = _NAME_FALLBACK.get(name.strip().lower())
+        key = name.strip().lower()
+        # Converters number repeated charts of one kind ("Rhythm 2", "Lead 3",
+        # "Bass 3"); strip a trailing number so they map to their base part
+        # type (Alt. Rhythm / Alt. Lead / Alt. Bass). Unknown names
+        # ("Vocals 2") stay None (#1133).
+        entry = _NAME_FALLBACK.get(re.sub(r"\s+\d+$", "", key))
         if entry is None:
             return None, bool(a.bonus_arr)
         path_attr, bonus_override = entry

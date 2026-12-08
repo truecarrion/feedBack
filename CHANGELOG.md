@@ -313,6 +313,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine (`app.js`, `highway.js`, `playSong`, `showScreen`, the capability registry).
 
 ### Fixed
+- **Numbered arrangement charts get their part type (#1133).** Converters number
+  a song's repeated charts of one kind ("Rhythm 2", "Lead 3", "Bass 3"); without
+  arrangement path flags (feedpaks) the smart-name fallback only knew "Bass 2",
+  so the others got no smart name and the library's Lead / Rhythm / Bass filters
+  skipped them. A trailing number is now stripped before the name lookup, so
+  they count as Alt. Rhythm / Alt. Lead / Alt. Bass (and a lone numbered chart
+  as the base label). Unrecognised names ("Vocals 2") stay unresolved. Existing
+  songs with newly recognisable names update when you refresh the library.
 - **Count-in follows the song's meter and its pickup measure.** The count-in
   (loop wrap, section practice, and the "Countdown before song" setting) always
   clicked exactly four beats, so a 3/4 song was counted in 4/4, and a song

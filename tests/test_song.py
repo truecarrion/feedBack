@@ -1327,6 +1327,25 @@ def test_smart_names_name_fallback_when_path_flags_zero():
     assert compute_smart_names(arrs) == ["Lead", "Rhythm", "Bass"]
 
 
+def test_smart_names_numbered_charts_strip_trailing_number():
+    # Converters number repeated charts of one kind ("Rhythm 2", "Lead 3",
+    # "Bass 3"); a trailing number is stripped before the name lookup so they
+    # map to their base part type (#1133).
+    # A single numbered chart → the base label (nothing else of that type).
+    assert compute_smart_names([_sarr(name="Rhythm 2")]) == ["Rhythm"]
+    assert compute_smart_names([_sarr(name="Bass 3")]) == ["Bass"]
+    # A numbered chart alongside its base → the numbered one is the Alt.
+    arrs = [
+        _sarr(name="Lead", represent=1),     # index 0 → Lead (standard)
+        _sarr(name="Lead 3", represent=0),   # index 1 → Alt. Lead
+    ]
+    assert compute_smart_names(arrs) == ["Lead", "Alt. Lead"]
+    # The old "Bass 2" special case still resolves via the stripping.
+    assert compute_smart_names([_sarr(name="Bass 2")]) == ["Bass"]
+    # Unknown names stay None even when numbered ("Vocals 2").
+    assert compute_smart_names([_sarr(name="Vocals 2")]) == [None]
+
+
 def test_smart_names_combo_treated_as_lead():
     # "Combo" is a guitar arrangement — treated as Lead type for smart naming
     arrs = [_sarr(name="Combo")]
