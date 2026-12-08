@@ -5565,6 +5565,14 @@
                 wideFont: 'bold 64px sans-serif',
                 srcH: 128, stroke: '#0a1018', strokeW: 6, shadow: null,
             },
+            // Slap / pop letter (S / P) above the gem (#1137). Black fill (passed
+            // at call time), light outline below the bloom threshold (0.82) so
+            // the letters don't glow, no shadow.
+            slapPop: {
+                font:     'bold 80px sans-serif',
+                wideFont: 'bold 64px sans-serif',
+                srcH: 128, stroke: '#c6c6c6', strokeW: 6, shadow: null,
+            },
         };
 
         function txtMat(text, col, wide, style) {
@@ -15065,6 +15073,31 @@
                     harmMark.position.set(x, y + techniqueYNow, noteZ + K);
                     harmMark.rotation.z = approachRot;
                     harmMark.renderOrder = techniqueMarkerRenderOrder;
+                }
+
+                // ── Slap / pop letter (S / P) ──────────────────────────────
+                // Bass notes charted as slap (slp) or pop (plk) get a bold S / P
+                // above the gem, on top of the technique stack (bend chevrons,
+                // H/P/T triangles). Black fill, light outline (below the bloom
+                // threshold, no shadow) so it reads apart from the light fret
+                // labels / note names; fades in over 0.35 s like the fret label
+                // and is gone once the note is hit (#1137). The note name (from
+                // #1106) sits directly on top, so this letter reserves only its
+                // glyph height in the stack.
+                if (n.slp || n.plk) {
+                    const _spFade = dt >= 0 ? Math.min(1.0, (AHEAD - dt) / 0.35) : 0;
+                    if (_spFade > 0) {
+                        const spMark = pNoteFretLabel.get();
+                        const spMat = txtMat(n.slp ? 'S' : 'P', '#000000', false, 'slapPop');
+                        _setLabelMap(spMark, spMat);
+                        const spS = NH * 1.6 * sLbl;
+                        spMark.position.set(x, yo + spS * 0.5, noteZ + K);
+                        spMark.renderOrder = techniqueMarkerRenderOrder;
+                        spMark.scale.set(spS, spS, 1);
+                        spMark.material.opacity = _spFade;
+                        // Reserve the letter's glyph height so the note name stacks above.
+                        yo += spS;
+                    }
                 }
 
                 // ── Per-note fret connector label ─────────────────────────

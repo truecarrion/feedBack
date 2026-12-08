@@ -313,6 +313,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine (`app.js`, `highway.js`, `playSong`, `showScreen`, the capability registry).
 
 ### Fixed
+- **Slap / pop notes are marked with S / P on the 3D highway (#1137).** Bass
+  notes charted as slap (`slp`) or pop (`plk`) already reached the 3D highway but
+  nothing marked them. A bold **S** (slap) / **P** (pop) now draws above the gem,
+  on top of the technique stack, fading in over 0.35 s like the fret label and
+  gone once the note is hit. The letter is black with a light `#c6c6c6` outline
+  (below the bloom threshold, no shadow) so it reads apart from the light fret
+  labels / note names; the note name (from #1106) sits directly on top.
 - **Black outline on the 3D hammer-on / pull-off marks (#1143).** The white ▲ /
   ▼ triangle was outlined in the string's own colour, so on a light gem (the
   yellow A string in the default palette, and most pastels) the outline matched
