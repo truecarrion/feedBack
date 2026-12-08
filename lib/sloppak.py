@@ -1557,6 +1557,22 @@ def extract_meta(path: Path) -> dict:
     for i, a in enumerate(arrangements):
         a["index"] = i
 
+    # Drum+bass packs: the editor strips drum arrangements to a top-level
+    # `drum_tab` on save, so the manifest's `arrangements` list has no drum
+    # entry. load_song() synthesizes a "Drums" placeholder in that case
+    # (#1017); extract_meta() must too, so the library picker and the
+    # player picker agree (#1027).
+    _drum_tab = manifest.get("drum_tab")
+    if isinstance(_drum_tab, str) and _drum_tab:
+        _has_drum_arr = any(
+            a["name"].lower() in ("drums", "drum") for a in arrangements
+        )
+        if not _has_drum_arr:
+            arrangements.append({"name": "Drums", "notes": 0})
+            arrangements.sort(key=lambda a: priority.get(a["name"], 99))
+            for i, a in enumerate(arrangements):
+                a["index"] = i
+
     has_lyrics = bool(manifest.get("lyrics"))
     tuning_offsets = _tuning_for_meta(arr_list)
     # Per-role tunings alongside the song-level one, so the library can answer
