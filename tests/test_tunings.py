@@ -106,24 +106,24 @@ def test_fallback_with_seven_strings():
 # don't generalize — a 7-string all-zeros has a low B, not an E. All three
 # pattern checks are gated on len == 6; 7+ falls through to the numeric fallback.
 
-SEVEN_STRING_FALLBACK_CASES = [
-    # Previously mislabeled "E Standard" because len >= 6 + all-same matched.
-    ([0, 0, 0, 0, 0, 0, 0], "Custom Tuning"),
-    # Previously mislabeled "Eb Standard".
-    ([-1, -1, -1, -1, -1, -1, -1], "Custom Tuning"),
-    # Previously mislabeled "Drop D" because the drop auto-generator matched
-    # (offsets[0] == offsets[1] - 2, rest all equal).
-    ([-2, 0, 0, 0, 0, 0, 0], "Custom Tuning"),
-    # Previously mislabeled "Drop C" similarly.
-    ([-4, -2, -2, -2, -2, -2, -2], "Custom Tuning"),
-    # Previously mislabeled "Double Drop D" because the named-dict lookup used
-    # tuple(offsets[:6]) which silently truncated the seventh offset.
+SEVEN_STRING_CASES = [
+    # 7-string standard (B E A D G B E): all-zeros is "Standard".
+    ([0, 0, 0, 0, 0, 0, 0], "Standard"),
+    # 7-string Bb Standard (Bb Eb Ab Db G Bb E).
+    ([-1, -1, -1, -1, -1, -1, -1], "Bb Standard"),
+    # 7-string Drop A (A E A D G B E) — was mislabeled "Drop D" under
+    # the six-string base (#1074).
+    ([-2, 0, 0, 0, 0, 0, 0], "Drop A"),
+    # 7-string Drop G (G E A D G B E) — was mislabeled "Drop C".
+    ([-4, -2, -2, -2, -2, -2, -2], "Drop G"),
+    # Double-drop shape: not a standard drop (first two both lowered),
+    # falls through to the numeric fallback.
     ([-2, -2, 0, 0, 0, 0, 0], "Custom Tuning"),
 ]
 
 
-@pytest.mark.parametrize("offsets,expected", SEVEN_STRING_FALLBACK_CASES)
-def test_seven_string_falls_through_to_fallback(offsets, expected):
+@pytest.mark.parametrize("offsets,expected", SEVEN_STRING_CASES)
+def test_seven_string_naming(offsets, expected):
     assert tuning_name(offsets) == expected
 
 

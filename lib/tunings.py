@@ -641,11 +641,26 @@ def bass_tuning_key(offsets: list[int]) -> str:
     return perspective_tuning_key(offsets, PERSPECTIVES["bass"])
 
 
+def _low_string_note(string_count: int, offset: int) -> str | None:
+    """Note name of the low string, derived from the instrument's standard
+    open-string MIDI + the offset. Handles any string count that appears in
+    STANDARD_OPEN_MIDIS (guitar 6/7/8, bass 4/5/6)."""
+    for prefix in ("guitar", "bass"):
+        base = STANDARD_OPEN_MIDIS.get(f"{prefix}-{string_count}")
+        if base:
+            # Spelling matches the project's existing convention:
+            # sharps for C/F, flats for D/A/B (Eb, Ab, Bb).
+            names = ["C", "C#", "D", "Eb", "E", "F", "F#",
+                     "G", "Ab", "A", "Bb", "B"]
+            return names[(base[0] + offset) % 12]
+    return None
+
+
 def tuning_name(offsets: list[int]) -> str:
-    # The pattern checks below are gated on `len(offsets)` being 6 or 4. The
-    # naming conventions are E-standard-rooted — e.g. a 7-string all-zeros
-    # tuning has a low B, not an E, so labeling it "E Standard" would be wrong.
-    # 7+-string community content falls through to the numeric fallback (#43).
+    # The pattern checks below are gated on `len(offsets)` being 6, 7, or 8
+    # (guitar) or 4 (bass). Note names are derived from the instrument's
+    # actual low-string base MIDI + offset, so a 7-string Drop A is not
+    # mislabelled as a 6-string Drop D (#1074).
     #
     # Length 4 is accepted because a bass's open strings (EADG) are the low
     # four of the guitar, so the same standard/drop names apply at the same
@@ -664,13 +679,22 @@ def tuning_name(offsets: list[int]) -> str:
         name = standard.get(offsets[0])
         if name:
             return name
+    # 7/8-string standard: derive from the actual low-string pitch.
+    # All-zeros is just "Standard" (the low string note varies by count).
+    if len(offsets) in (7, 8) and all(o == offsets[0] for o in offsets):
+        if offsets[0] == 0:
+            return "Standard"
+        note = _low_string_note(len(offsets), offsets[0])
+        if note:
+            return f"{note} Standard"
 
     # Drop tunings (low string 2 semitones below the rest)
-    # Named after the low string's note: e.g. offsets[-2,0,0,0,0,0] = Drop D (low E dropped to D)
-    if len(offsets) in (4, 6) and offsets[0] == offsets[1] - 2 and all(o == offsets[1] for o in offsets[1:]):
-        note_names = ["E", "F", "F#", "G", "Ab", "A", "Bb", "B", "C", "C#", "D", "Eb"]
-        low_note = note_names[offsets[0] % 12]
-        return f"Drop {low_note}"
+    # Named after the low string's actual note: e.g. 6-string [-2,0,…] =
+    # Drop D (low E→D), 7-string [-2,0,…] = Drop A (low B→A).
+    if len(offsets) in (4, 6, 7, 8) and offsets[0] == offsets[1] - 2 and all(o == offsets[1] for o in offsets[1:]):
+        low_note = _low_string_note(len(offsets), offsets[0])
+        if low_note:
+            return f"Drop {low_note}"
 
     # Common named tunings
     named = {
