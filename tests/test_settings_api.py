@@ -372,8 +372,10 @@ def test_get_dlc_dir_uses_config_when_env_empty(tmp_path, monkeypatch):
             conn.close()
 
 
-def test_get_dlc_dir_env_takes_precedence(tmp_path, monkeypatch):
-    """When DLC_DIR env var points to a real directory, it wins over config.json."""
+def test_get_dlc_dir_config_takes_precedence_over_env(tmp_path, monkeypatch):
+    """Config.json dlc_dir wins over the DLC_DIR env var (#1063). The desktop
+    app sets DLC_DIR to the bundled default library; the user's explicit
+    Settings → Library folder path must shadow it."""
     env_dir = tmp_path / "env_dlc"
     env_dir.mkdir()
     cfg_dir = tmp_path / "cfg_dlc"
@@ -386,7 +388,7 @@ def test_get_dlc_dir_env_takes_precedence(tmp_path, monkeypatch):
     try:
         (tmp_path / "config.json").write_text(json.dumps({"dlc_dir": str(cfg_dir)}))
         result = mod._get_dlc_dir()
-        assert result == env_dir
+        assert result == cfg_dir
     finally:
         conn = getattr(getattr(mod, "meta_db", None), "conn", None)
         if conn is not None:

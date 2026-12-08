@@ -18,12 +18,10 @@ from safepath import resolved_root
 
 
 def _get_dlc_dir(cfg: dict | None = None) -> Path | None:
-    # Only consider DLC_DIR if the env var was non-empty. `Path("")` collapses
-    # to `.` and reports `.is_dir() == True`, which would silently shadow the
-    # config.json fallback. Checking the raw env string preserves
-    # `DLC_DIR=.` as a valid opt-in for cwd while keeping unset/empty out.
-    if appstate.dlc_dir_env and appstate.dlc_dir.is_dir():
-        return appstate.dlc_dir
+    # Config.json `dlc_dir` takes priority: the user's explicit setting in
+    # Settings → Library folder path should win over the deployment-level
+    # DLC_DIR env var (which the desktop app sets to the bundled default
+    # library, shadowing the user's choice — #1063).
     if cfg is None:
         config_file = appstate.config_dir / "config.json"
         if config_file.exists():
@@ -37,6 +35,12 @@ def _get_dlc_dir(cfg: dict | None = None) -> Path | None:
             p = Path(raw)
             if p.is_dir():
                 return p
+    # Env var fallback: Docker deployments, CLI usage. Only considered
+    # when config.json has no valid `dlc_dir`. `Path("")` collapses to `.`
+    # and reports `.is_dir() == True`, so check the raw env string to keep
+    # unset/empty out while preserving `DLC_DIR=.` as a valid cwd opt-in.
+    if appstate.dlc_dir_env and appstate.dlc_dir.is_dir():
+        return appstate.dlc_dir
     return None
 
 
