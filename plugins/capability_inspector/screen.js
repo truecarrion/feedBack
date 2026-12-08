@@ -117,6 +117,16 @@
     let activeGraph = null;
     let activeGraphs = new Map();
     let renderScheduled = false;
+    // The inspector screen is opt-in, so it stays hidden for almost every user.
+    // While hidden, capability changes (which fire on every recorded decision,
+    // claim, shim hit and participant registration, coalesced per microtask)
+    // are deferred: we only mark the view stale and re-render once when the
+    // screen is opened. While open, we keep updating live. (Hot-path rule:
+    // stop playback-tied loops when their UI is hidden.) Default visible so
+    // headless / test contexts (no screen element) still render on changes.
+    const INSPECTOR_SCREEN_ID = 'plugin-capability_inspector';
+    let screenVisible = true;
+    let stale = false;
 
     function text(value) {
         return String(value == null ? '' : value).replace(/[<>&]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[ch]));
@@ -1606,6 +1616,7 @@
     }
 
     function render() {
+        stale = false;
         const filter = document.getElementById('capability-inspector-filter');
         const content = document.getElementById('capability-inspector-content');
         const empty = document.getElementById('capability-inspector-empty');
@@ -1656,6 +1667,12 @@
     }
 
     function scheduleRender() {
+        if (!screenVisible) {
+            // Hidden: defer the work, just remember the view is out of date.
+            // Opening the screen renders once (see the screen:changed hook).
+            stale = true;
+            return;
+        }
         if (renderScheduled) return;
         renderScheduled = true;
         const schedule = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : callback => setTimeout(callback, 0);
@@ -1741,6 +1758,23 @@
                 if (event.relatedTarget && target.contains && target.contains(event.relatedTarget)) return;
                 const relatedTarget = event.relatedTarget && event.relatedTarget.closest && (event.relatedTarget.closest('[data-graph-focus-kind]') || event.relatedTarget.closest('[data-graph-hover-participant]'));
                 applyGraphHover(relatedTarget ? graphHoverFromElement(relatedTarget) : null);
+            });
+        }
+        // Sync visibility from the real screen state (hidden at startup in the
+        // app) and subscribe to navigation: render once when the screen opens,
+        // defer changes while it is hidden. Headless / test contexts have no
+        // screen element and no feedBack.on, so they stay visible and render.
+        const screen = document.getElementById(INSPECTOR_SCREEN_ID);
+        screenVisible = screen ? screen.classList.contains('active') : true;
+        const fb = window.feedBack;
+        if (fb && typeof fb.on === 'function') {
+            fb.on('screen:changing', (e) => {
+                // Fires before the class toggle; `id` is the screen we're moving to.
+                screenVisible = !!(e && e.detail && e.detail.id === INSPECTOR_SCREEN_ID);
+            });
+            fb.on('screen:changed', (e) => {
+                screenVisible = !!(e && e.detail && e.detail.id === INSPECTOR_SCREEN_ID);
+                if (screenVisible) render(); // render once on open (picks up stale)
             });
         }
         render();

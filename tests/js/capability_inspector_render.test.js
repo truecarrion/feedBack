@@ -44,6 +44,11 @@ function loadInspector(snapshot, options = {}) {
         ['capability-inspector-summary', makeElement('capability-inspector-summary')],
         ['capability-inspector-refresh', makeElement('capability-inspector-refresh')],
     ]);
+    if (options.screen) {
+        const screenEl = makeElement('plugin-capability_inspector');
+        if (options.screen.active) screenEl.classList.add('active');
+        elements.set('plugin-capability_inspector', screenEl);
+    }
     const window = {
         console,
         CustomEvent,
@@ -59,6 +64,14 @@ function loadInspector(snapshot, options = {}) {
             return true;
         },
         feedBack: {
+            on(type, handler) {
+                const map = this._listeners || (this._listeners = {});
+                (map[type] || (map[type] = [])).push(handler);
+            },
+            emit(type, detail) {
+                const map = this._listeners || {};
+                for (const h of (map[type] || []).slice()) h({ type, detail });
+            },
             capabilities: {
                 snapshotDiagnostics: () => (typeof snapshot === 'function' ? snapshot() : snapshot),
             },
@@ -507,6 +520,42 @@ test('capability inspector refreshes collapsed counts after runtime capability c
     const refreshedContent = elements.get('capability-inspector-content').innerHTML;
     assert.match(refreshedContent, /data-domain-graph="library" data-domain-graph-expanded="false"[\s\S]*?title="2 participants"/);
     assert.match(refreshedContent, /title="2 shimmed links"/);
+});
+
+test('capability inspector defers renders while its screen is hidden', () => {
+    let snapshotCalls = 0;
+    const snapshot = {
+        pipelines: [{ name: 'playback', review: { lifecycle: 'active', label: 'Active contract', tone: 'clean', summary: 'Core playback facade.' }, participants: [{ pluginId: 'core', roles: ['owner'] }], conflicts: [] }],
+        participants: [{ pluginId: 'core' }],
+        compatibilityShims: [],
+        expectedCompatibilityShims: [],
+    };
+    const countingSnapshot = () => { snapshotCalls++; return snapshot; };
+    // Screen present but not active (the common case: nobody has opened it).
+    const { window } = loadInspector(countingSnapshot, { screen: { active: false } });
+
+    // The one-time install() render builds the view.
+    const afterInstall = snapshotCalls;
+    assert.equal(afterInstall, 1);
+
+    // 50 capability changes while hidden → deferred, no renders.
+    for (let i = 0; i < 50; i++) {
+        window.dispatchEvent(new window.CustomEvent('feedBack:capabilities:changed'));
+    }
+    assert.equal(snapshotCalls, afterInstall);
+
+    // Opening the screen renders once (picks up the stale state).
+    window.feedBack.emit('screen:changed', { id: 'plugin-capability_inspector' });
+    assert.equal(snapshotCalls, afterInstall + 1);
+
+    // While open, a change renders live.
+    window.dispatchEvent(new window.CustomEvent('feedBack:capabilities:changed'));
+    assert.equal(snapshotCalls, afterInstall + 2);
+
+    // Leaving the screen defers again.
+    window.feedBack.emit('screen:changing', { id: 'player' });
+    window.dispatchEvent(new window.CustomEvent('feedBack:capabilities:changed'));
+    assert.equal(snapshotCalls, afterInstall + 2);
 });
 
 test('capability inspector links library legacy command surfaces to canonical endpoints', () => {
