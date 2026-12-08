@@ -13862,7 +13862,11 @@
                         const tmpl = bundle.chordTemplates?.[ch.id];
                         const lbl = chordTemplateLabel(tmpl);
                         // Last valid chord (highest t ≤ now) naturally wins since array is sorted.
-                        if (lbl && tmpl?.frets) {
+                        // The diagram shows whenever fret data is present, even when the
+                        // source file's Diagram Collection named no diagram for the shape —
+                        // GP imports carry unnamed shapes, and the frets are still useful
+                        // (#1056).
+                        if (tmpl?.frets && tmpl.frets.length) {
                             newChord = { name: lbl, frets: tmpl.frets, t: ch.t, t0: ch.t, chDt, nStr };
                         }
                     }
@@ -13912,7 +13916,9 @@
                                     if (!ch.notes) continue;
                                     const tmpl = bundle.chordTemplates?.[ch.id];
                                     const lbl = chordTemplateLabel(tmpl);
-                                    if (lbl && tmpl?.frets) {
+                                    // Same gate as the live lookup: unnamed shapes
+                                    // still have a diagram (#1056).
+                                    if (tmpl?.frets && tmpl.frets.length) {
                                         histPrev = { name: lbl, frets: tmpl.frets, t: ch.t, t0: ch.t, nStr };
                                     }
                                 }
