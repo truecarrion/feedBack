@@ -1463,6 +1463,17 @@ def load_song(
     else:
         full_mix_data = _legacy_full_mix(manifest, source_dir)
 
+    # Sort arrangements in the same priority order as extract_meta() so the
+    # library index and the highway's ?arrangement=N address the same
+    # arrangement (#1086). The manifest order is arbitrary; the library
+    # expects Lead > Combo > Rhythm > Bass > other.
+    if len(song.arrangements) > 1:
+        _priority = {"Lead": 0, "Combo": 1, "Rhythm": 2, "Bass": 3}
+        _paired = list(zip(song.arrangements, arrangement_ids_acc))
+        _paired.sort(key=lambda p: _priority.get(p[0].name, 99))
+        song.arrangements = [p[0] for p in _paired]
+        arrangement_ids_acc = [p[1] for p in _paired]
+
     return LoadedSloppak(
         song=song,
         stems=stems,
@@ -1527,6 +1538,12 @@ def extract_meta(path: Path) -> dict:
 
     arrangements = []
     for i, entry in enumerate(arr_list):
+        # Skip drum-typed entries (feedpak 1.17.0 drum-part pointers) —
+        # load_song() never turns them into song.arrangements entries, so
+        # including them here would offset every subsequent index (#1086).
+        _etype = str(entry.get("type") or "").strip().lower()
+        if _etype in ("drums", "drum"):
+            continue
         arrangements.append(
             {
                 "index": i,
