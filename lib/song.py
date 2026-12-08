@@ -1563,6 +1563,31 @@ def load_song(extracted_dir: str) -> Song:
         except Exception:
             continue
 
+    # Loose-folder manifest.json (feedpak-style: arrangements: [{type, name, file}]).
+    # The library's extract_meta reads this; load_song must too, so the player
+    # and the library agree on part name/type (#1140). Matched by `file` stem,
+    # case-insensitive. Takes priority over the XML <arrangement> tag and the
+    # official-DLC manifest JSON.
+    _loose_manifest: dict[str, dict] = {}  # file stem (lower) → {name, type}
+    _lm_path = Path(extracted_dir) / "manifest.json"
+    if _lm_path.exists():
+        try:
+            _lm_data = json.loads(_lm_path.read_text(encoding="utf-8"))
+            _lm_arrs = _lm_data.get("arrangements")
+            if isinstance(_lm_arrs, list):
+                for _entry in _lm_arrs:
+                    if not isinstance(_entry, dict):
+                        continue
+                    _f = _entry.get("file")
+                    _n = _entry.get("name")
+                    _t = _entry.get("type")
+                    if isinstance(_f, str) and isinstance(_n, str) and isinstance(_t, str):
+                        _loose_manifest[Path(_f).stem.lower()] = {
+                            "name": _n, "type": _t,
+                        }
+        except Exception:
+            pass
+
     metadata_loaded = False
     for xml_path in xml_files:
         try:
@@ -1643,33 +1668,40 @@ def load_song(extracted_dir: str) -> Song:
             arrangement.bonus_arr = manifest_flags["bonus_arr"]
             arrangement.represent = manifest_flags["represent"]
 
-        # Try to get the correct name from the manifest JSON
-        manifest_name = _manifest_names.get(xml_path.stem.lower())
-        if manifest_name:
-            arrangement.name = manifest_name
+        # Loose-folder manifest.json takes priority: the user's explicit
+        # part name/type for hand-made folders (#1140).
+        _lm_entry = _loose_manifest.get(xml_path.stem.lower())
+        if _lm_entry:
+            arrangement.name = _lm_entry["name"]
+            arrangement.type = _lm_entry["type"]
         else:
-            # Fallback: map internal XML names to display names
-            _name_map = {
-                "part real_guitar": "Lead",
-                "part real_guitar_22": "Rhythm",
-                "part real_bass": "Bass",
-                "part real_guitar_bonus": "Bonus Lead",
-                "part real_bass_22": "Bass 2",
-            }
-            low = arrangement.name.lower().strip()
-            if low in _name_map:
-                arrangement.name = _name_map[low]
-            elif not arrangement.name or low.startswith("part "):
-                # Infer from filename
-                fname = xml_path.stem.lower()
-                if "lead" in fname:
-                    arrangement.name = "Lead"
-                elif "rhythm" in fname:
-                    arrangement.name = "Rhythm"
-                elif "bass" in fname:
-                    arrangement.name = "Bass"
-                elif "combo" in fname:
-                    arrangement.name = "Combo"
+            # Try to get the correct name from the official-DLC manifest JSON
+            manifest_name = _manifest_names.get(xml_path.stem.lower())
+            if manifest_name:
+                arrangement.name = manifest_name
+            else:
+                # Fallback: map internal XML names to display names
+                _name_map = {
+                    "part real_guitar": "Lead",
+                    "part real_guitar_22": "Rhythm",
+                    "part real_bass": "Bass",
+                    "part real_guitar_bonus": "Bonus Lead",
+                    "part real_bass_22": "Bass 2",
+                }
+                low = arrangement.name.lower().strip()
+                if low in _name_map:
+                    arrangement.name = _name_map[low]
+                elif not arrangement.name or low.startswith("part "):
+                    # Infer from filename
+                    fname = xml_path.stem.lower()
+                    if "lead" in fname:
+                        arrangement.name = "Lead"
+                    elif "rhythm" in fname:
+                        arrangement.name = "Rhythm"
+                    elif "bass" in fname:
+                        arrangement.name = "Bass"
+                    elif "combo" in fname:
+                        arrangement.name = "Combo"
                 else:
                     arrangement.name = xml_path.stem
 
