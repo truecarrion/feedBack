@@ -97,28 +97,30 @@ export function drawNote(hwState, W, H, x, y, scale, string, fret, opts, ns) {
         return;
     }
 
-    // Open string: wide bar spanning the highway (only for standalone notes)
+    // Open string: wide bar spanning the highway (only for standalone notes).
+    // Centered at the nut position (x) so the bar visually belongs with the
+    // phrase around it, not at screen-center (#1055).
     if (fret === 0 && !isChord) {
         const hw = W * 0.26 * scale;
         const barH = Math.max(6, sz * 0.45);
         // Shadow
         hwState.ctx.fillStyle = dark;
-        roundRect(hwState.ctx, W/2 - hw - 1, y - barH/2 - 1, hw * 2 + 2, barH + 2, 3);
+        roundRect(hwState.ctx, x - hw - 1, y - barH/2 - 1, hw * 2 + 2, barH + 2, 3);
         hwState.ctx.fill();
         // Body
         hwState.ctx.fillStyle = color;
-        roundRect(hwState.ctx, W/2 - hw, y - barH/2, hw * 2, barH, 2);
+        roundRect(hwState.ctx, x - hw, y - barH/2, hw * 2, barH, 2);
         hwState.ctx.fill();
         // Judgment glow (feedBack#254) — central halo on the bar.
         // _paintGemGlow takes a half-extent; barH is the full bar height.
-        _paintGemGlow(hwState, W/2, y, barH * 0.5, string, ns);
+        _paintGemGlow(hwState, x, y, barH * 0.5, string, ns);
         // "0" label
         const fontSize = Math.max(8, sz * 0.5) | 0;
         hwState.ctx.fillStyle = '#fff';
         hwState.ctx.font = `bold ${fontSize}px sans-serif`;
         hwState.ctx.textAlign = 'center';
         hwState.ctx.textBaseline = 'middle';
-        fillTextReadable(hwState, '0', W/2, y);
+        fillTextReadable(hwState, '0', x, y);
 
         // Technique labels on open strings — PM, H/P/T, tremolo, and
         // accent markers are all meaningful on fret 0. Bend and slide
@@ -134,7 +136,7 @@ export function drawNote(hwState, W, H, x, y, scale, string, fret, opts, ns) {
                 hwState.ctx.font = `bold ${Math.max(9, sz * 0.3) | 0}px sans-serif`;
                 hwState.ctx.textAlign = 'center';
                 hwState.ctx.textBaseline = 'bottom';
-                fillTextReadable(hwState, label, W/2, y - barH/2 - 4);
+                fillTextReadable(hwState, label, x, y - barH/2 - 4);
             }
             // PM below
             if (palmMute) {
@@ -142,7 +144,7 @@ export function drawNote(hwState, W, H, x, y, scale, string, fret, opts, ns) {
                 hwState.ctx.font = `bold ${Math.max(8, sz * 0.25) | 0}px sans-serif`;
                 hwState.ctx.textAlign = 'center';
                 hwState.ctx.textBaseline = 'top';
-                fillTextReadable(hwState, 'PM', W/2, y + barH/2 + 2);
+                fillTextReadable(hwState, 'PM', x, y + barH/2 + 2);
             }
             // Tremolo (wavy line above)
             if (tremolo) {
@@ -151,7 +153,7 @@ export function drawNote(hwState, W, H, x, y, scale, string, fret, opts, ns) {
                 hwState.ctx.lineWidth = 1.5;
                 hwState.ctx.beginPath();
                 for (let i = -3; i <= 3; i++) {
-                    const wx = W/2 + i * sz * 0.08;
+                    const wx = x + i * sz * 0.08;
                     const wy = ty + Math.sin(i * 2) * 3;
                     if (i === -3) hwState.ctx.moveTo(wx, wy);
                     else hwState.ctx.lineTo(wx, wy);
@@ -164,9 +166,9 @@ export function drawNote(hwState, W, H, x, y, scale, string, fret, opts, ns) {
                 hwState.ctx.strokeStyle = '#fff';
                 hwState.ctx.lineWidth = 2;
                 hwState.ctx.beginPath();
-                hwState.ctx.moveTo(W/2 - sz * 0.2, ay2 + 3);
-                hwState.ctx.lineTo(W/2, ay2 - 2);
-                hwState.ctx.lineTo(W/2 + sz * 0.2, ay2 + 3);
+                hwState.ctx.moveTo(x - sz * 0.2, ay2 + 3);
+                hwState.ctx.lineTo(x, ay2 - 2);
+                hwState.ctx.lineTo(x + sz * 0.2, ay2 + 3);
                 hwState.ctx.stroke();
             }
         }
