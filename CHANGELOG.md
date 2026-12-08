@@ -313,6 +313,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine (`app.js`, `highway.js`, `playSong`, `showScreen`, the capability registry).
 
 ### Fixed
+- **The missed-note gem is now visible + provider-color-driven (#1146).** A
+  missed note on the highway rendered as one hardcoded-red circle at 0.4·α over
+  a same-size gem — effectively invisible, and the red sat directly on the E
+  string's own color. The miss branch now honors the provider's `color`
+  (fallback purple, away from red), paints a radial glow out to r·2.1 plus a
+  crisp ring at r·1.2 so a miss reads at a glance the whole way down the
+  highway, and keeps the center tint light (0.32·α) so the note colour + fret
+  number (drawn on top) stay readable.
 - **Home reopens the selected instrument's part (#1138).** Continue Playing and
   Jump back in now open the part for the instrument chosen in Settings, not
   whichever part was played last. Previously `song_stats` kept one row per

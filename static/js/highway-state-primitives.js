@@ -78,6 +78,26 @@ export function _noteState(hwState, note, chartTime) {
     return { state, alpha, color, live };
 }
 
+// Parse a #rgb / #rrggbb hex color into {r,g,b} (0..255), or null when the
+// string isn't a hex color (so the caller falls back to a solid fill).
+function _hexComponents(hex) {
+    if (typeof hex !== 'string') return null;
+    let h = hex.trim().replace(/^#/, '');
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    if (h.length !== 6) return null;
+    const n = parseInt(h, 16);
+    if (Number.isNaN(n)) return null;
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+// An rgba() string at the given alpha (0..1) for a hex color, or the color
+// unchanged when it isn't hex (the caller's globalAlpha still applies then).
+function _rgba(hex, alpha) {
+    const c = _hexComponents(hex);
+    if (!c) return hex;
+    return 'rgba(' + c.r + ', ' + c.g + ', ' + c.b + ', ' + alpha + ')';
+}
+
 // Paints the judgment effect on top of an already-drawn gem at
 // (cx,cy) with half-extent `r`. `ns` is the normalized state from
 // _noteState (or null → no-op). A miss → faint red wash. A correct
@@ -92,11 +112,31 @@ export function _paintGemGlow(hwState, cx, cy, r, stringIdx, ns) {
     if (!ns || !hwState.ctx) return;
     hwState.ctx.save();
     if (ns.state === 'miss') {
-        hwState.ctx.globalAlpha = 0.4 * ns.alpha;
-        hwState.ctx.fillStyle = '#ff2828';
+        // A missed note must read at a glance the whole way down the highway, and
+        // it must honor the provider's color — the old hardcoded red sat on the
+        // E string's own color and, at 0.4α over a same-size circle, was
+        // effectively invisible (#1146). Radial glow to r·2.1 + a crisp ring at
+        // r·1.2; the center tint stays light (0.32α) so the note colour + fret
+        // number (drawn on top by the caller) remain readable. Fallback purple,
+        // deliberately away from the red E string.
+        const missCol = ns.color || '#c04bff';
+        const mAlpha = ns.alpha;
+        const glowR = r * 2.1;
+        const g = hwState.ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
+        g.addColorStop(0, _rgba(missCol, 0.32 * mAlpha));
+        g.addColorStop(0.55, _rgba(missCol, 0.55 * mAlpha));
+        g.addColorStop(1, _rgba(missCol, 0));
+        hwState.ctx.globalCompositeOperation = 'source-over';
+        hwState.ctx.fillStyle = g;
         hwState.ctx.beginPath();
-        hwState.ctx.arc(cx, cy, r * 1.05, 0, Math.PI * 2);
+        hwState.ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
         hwState.ctx.fill();
+        hwState.ctx.globalAlpha = mAlpha;
+        hwState.ctx.strokeStyle = missCol;
+        hwState.ctx.lineWidth = Math.max(2, r * 0.18);
+        hwState.ctx.beginPath();
+        hwState.ctx.arc(cx, cy, r * 1.2, 0, Math.PI * 2);
+        hwState.ctx.stroke();
         hwState.ctx.restore();
         return;
     }
