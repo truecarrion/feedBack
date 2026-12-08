@@ -309,14 +309,26 @@ async def highway_ws(websocket: WebSocket, filename: str, arrangement: int = -1,
                             best = i
                             break
         if best < 0:
-            # Fallback: most notes
+            # Fallback: most notes, preferring non-drum parts. Drums hit
+            # on nearly every subdivision and out-count guitar parts, so
+            # a drum arrangement wins the raw most-notes race on almost
+            # every song (#1088). Drums are the default only for
+            # drum-only packs (no non-drum arrangement present).
             best = 0
             best_count = 0
+            _drum_best = -1
+            _drum_count = 0
             for i, a in enumerate(song.arrangements):
                 c = len(a.notes) + sum(len(ch.notes) for ch in a.chords)
-                if c > best_count:
+                if a.name.lower().strip() in ("drums", "drum"):
+                    if c > _drum_count:
+                        _drum_count = c
+                        _drum_best = i
+                elif c > best_count:
                     best_count = c
                     best = i
+            if best_count == 0 and _drum_best >= 0:
+                best = _drum_best
         arr = song.arrangements[best]
 
         # Resolve the manifest arrangement id for notation lookup (Option B loader).
