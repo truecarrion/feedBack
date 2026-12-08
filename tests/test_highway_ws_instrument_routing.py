@@ -193,3 +193,31 @@ def test_guitar_still_honors_saved_pref(make_client):
     with TestClient(server.app) as client:
         idx = _arr_index(client, "/ws/highway/gtr2.sloppak")
     assert idx == 1  # Rhythm, per preference
+
+
+def test_bass_pin_by_raw_name_honored_in_smart_mode(make_client):
+    # The pin saves the arrangement's OWN name ("Bass 2"); in smart mode the
+    # smart name is the derived label ("Alt. Bass"), so the raw name must still
+    # match, not fall through to the canonical "Bass" (#1136).
+    server = make_client(instrument="bass", default_arrangement="Bass 2")
+    _write_sloppak(
+        server._get_dlc_dir(), "bbsm",
+        [("lead", "Lead"), ("bass", "Bass"), ("bass2", "Bass 2")],
+    )
+    with TestClient(server.app) as client:
+        idx = _arr_index(client, "/ws/highway/bbsm.sloppak?naming_mode=smart")
+    assert idx == 2  # the pinned Bass 2, not the primary Bass (index 1)
+
+
+def test_guitar_pin_by_raw_name_honored_in_smart_mode(make_client):
+    # A pinned raw name ("Lead 3") must match by exact raw name before the
+    # smart-name priority logic (which would resolve to the canonical "Lead")
+    # (#1136). load_song reorders by priority, so "Lead 3" lands at index 2.
+    server = make_client(instrument="guitar", default_arrangement="Lead 3")
+    _write_sloppak(
+        server._get_dlc_dir(), "gtrsm",
+        [("lead", "Lead"), ("lead3", "Lead 3"), ("rhythm", "Rhythm")],
+    )
+    with TestClient(server.app) as client:
+        idx = _arr_index(client, "/ws/highway/gtrsm.sloppak?naming_mode=smart")
+    assert idx == 2  # the pinned Lead 3, not the canonical Lead (index 0)

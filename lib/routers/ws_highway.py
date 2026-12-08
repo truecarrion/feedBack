@@ -75,6 +75,13 @@ def _pick_smart_arrangement(
     if not pref or pref.lower() == "auto" or not arrangements:
         return -1
 
+    # A saved preference is the arrangement's OWN name (e.g. "Bass 2"); in smart
+    # mode the smart name is the derived label ("Alt. Bass"), so try an exact
+    # raw-name match first, before the smart-name priority logic (#1136).
+    for i, a in enumerate(arrangements):
+        if (getattr(a, "name", "") or "") == pref:
+            return i
+
     sorted_pairs = sorted(
         enumerate(smart_names),
         key=lambda x: _arr_smart_sort_key({"smart_name": x[1]}),
@@ -285,9 +292,13 @@ async def highway_ws(websocket: WebSocket, filename: str, arrangement: int = -1,
                     pref_bass = -1
                     if pref:
                         for i in bass_idxs:
-                            nm = (smart_names[i] if naming_mode == "smart" and i < len(smart_names)
-                                  else getattr(song.arrangements[i], "name", ""))
-                            if nm == pref:
+                            raw_nm = getattr(song.arrangements[i], "name", "")
+                            smart_nm = (smart_names[i] if i < len(smart_names) else "")
+                            # A pinned part is saved by its OWN name (e.g. "Bass 2");
+                            # in smart mode the smart name is the derived label
+                            # ("Alt. Bass"), so accept either. Legacy mode matches
+                            # the raw name as before (#1136).
+                            if raw_nm == pref or (naming_mode == "smart" and smart_nm == pref):
                                 pref_bass = i
                                 break
                     if pref_bass >= 0:

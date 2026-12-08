@@ -313,6 +313,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine (`app.js`, `highway.js`, `playSong`, `showScreen`, the capability registry).
 
 ### Fixed
+- **Pinned arrangement preference honoured in smart naming mode (#1136).** The ☆
+  pin saves an arrangement's own name (e.g. "Bass 2"), but in smart naming mode
+  the server compared it against the *derived* smart name ("Alt. Bass"), so a
+  pinned alternate part never matched and every song opened on the main part.
+  Both the bass instrument routing and the general preference now accept either
+  name — an exact raw-name match is tried first (bass checks raw and smart).
+  Legacy mode is unchanged.
 - **Numbered arrangement charts get their part type (#1133).** Converters number
   a song's repeated charts of one kind ("Rhythm 2", "Lead 3", "Bass 3"); without
   arrangement path flags (feedpaks) the smart-name fallback only knew "Bass 2",
