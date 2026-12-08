@@ -313,6 +313,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   engine (`app.js`, `highway.js`, `playSong`, `showScreen`, the capability registry).
 
 ### Fixed
+- **A focused player button no longer swallows keys (#1139).** In the player, a
+  keyboard shortcut now still fires when a `<button>` has focus (a speed preset,
+  a transport button, or a rail button after a click). Previously a focused
+  button blocked every player key except Space and Esc, so seeking with ←/→
+  after clicking a speed preset did nothing. A focused player button keeps its
+  own keys in the cases that matter: Enter (activates it), a key it already
+  handled (e.g. the stems plugin's stem buttons use arrows for volume), and
+  focus inside a modal. Text fields, selects and sliders are unchanged.
 - **Pinned arrangement preference honoured in smart naming mode (#1136).** The ☆
   pin saves an arrangement's own name (e.g. "Bass 2"), but in smart naming mode
   the server compared it against the *derived* smart name ("Alt. Bass"), so a

@@ -130,6 +130,24 @@ export function _isSpaceKey(e) {
     return e.key === ' ' || e.key === 'Spacebar';
 }
 
+// On the player screen a focused <button> no longer swallows player shortcuts
+// (arrows, [ / ], + / -, plugin player keys) — e.g. clicking a speed preset and
+// then seeking with ←/→. It still keeps its own keys in these cases: Enter
+// activates the button; a key the button already handled (e.defaultPrevented,
+// e.g. the stems plugin's stem buttons use the arrows for volume); and focus
+// inside a true modal, which traps interaction. Text fields, selects and range
+// sliders are unchanged (they aren't buttons); outside the player nothing
+// changes (the library's arrow nav still yields to focused controls).
+export function _playerButtonKeepsShortcuts(e, ctx) {
+    if (!e || !e.target || !e.target.closest) return false;
+    if (e.target.tagName !== 'BUTTON') return false;
+    if (!ctx || !ctx.isPlayer) return false;
+    if (e.key === 'Enter') return false;
+    if (e.defaultPrevented) return false;
+    if (e.target.closest('[role="dialog"][aria-modal="true"], .feedBack-modal')) return false;
+    return true;
+}
+
 export function _shortcutDispatchBlocked(e) {
     if (_isTextInput(e.target)) return true;
     // Space in Section Practice bar should pause/resume, not toggle checkboxes/buttons.
@@ -172,6 +190,10 @@ export function _shortcutDispatchBlocked(e) {
             return false;
         }
     }
+    // A focused player <button> no longer blocks the other player keys (see
+    // _playerButtonKeepsShortcuts) — checked just before the interactive-control
+    // fallback so its exceptions (Enter / defaultPrevented / modal) still win.
+    if (_playerButtonKeepsShortcuts(e, _getCurrentContext())) return false;
     return _isInsideInteractiveControl(e.target);
 }
 
